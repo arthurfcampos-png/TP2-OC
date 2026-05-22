@@ -1,0 +1,5 @@
+// Memoria de dados inicial byte a byte
+// Formato: bytes em hexadecimal; dois grupos de 16 bytes cobrem enderecos 0 a 31
+// O byte no endereco 4 contem 07 conforme o enunciado
+00 00 00 00 07 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00

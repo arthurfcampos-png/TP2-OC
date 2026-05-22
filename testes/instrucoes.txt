@@ -1,0 +1,11 @@
+// Memoria de instrucoes inicial
+// Formato: uma palavra hexadecimal de 32 bits por linha
+// 00000013 = ADDI x0, x0, 0, codificacao usada como NOP em RISC-V
+00000013 // endereco 0x00
+00000013 // endereco 0x04
+00000013 // endereco 0x08
+00000013 // endereco 0x0C
+00000013 // endereco 0x10
+00000013 // endereco 0x14
+00000013 // endereco 0x18
+00000013 // endereco 0x1C
