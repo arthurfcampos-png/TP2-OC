@@ -10,7 +10,7 @@ module banco_registradores (
     output wire [31:0] dado_saida_b
 );
 
-    reg [31:0] banco [0:31] /* synthesis ram_init_file = "../testes/registradores_iniciais.txt" */;
+    reg [31:0] banco [0:31];
     integer indice;
 
     initial begin

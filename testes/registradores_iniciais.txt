@@ -1,4 +1,4 @@
-// Banco de registradores inicial para simulacao/sintese
+// Banco de registradores inicial para simulacao
 // Formato: uma palavra hexadecimal de 32 bits por linha
 00000000 // x0  - hardwired zero
 00000000 // x1  - sera carregado pela execucao
