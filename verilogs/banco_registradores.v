@@ -14,7 +14,7 @@ module banco_registradores (
     integer indice;
 
     initial begin
-        $readmemh("../testes/registradores_iniciais.txt", banco);
+        $readmemh("entradas/registradores_iniciais.txt", banco);
     end
 
     assign dado_saida_a = (endereco_leitura_a == 5'd0) ? 32'b0 : banco[endereco_leitura_a];

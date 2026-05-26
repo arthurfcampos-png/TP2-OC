@@ -6,7 +6,7 @@ module memoria_instrucoes (
     reg [31:0] rom_instrucoes [0:63];
 
     initial begin
-        $readmemh("../testes/instrucoes.txt", rom_instrucoes);
+        $readmemh("entradas/instrucoes.txt", rom_instrucoes);
     end
 
     assign instrucao = rom_instrucoes[endereco_pc[7:2]];

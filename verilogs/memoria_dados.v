@@ -13,7 +13,7 @@ module memoria_dados (
     assign endereco_byte = endereco[8:0];
 
     initial begin
-        $readmemh("../testes/memoria_inicial.txt", mem_bytes);
+        $readmemh("entradas/memoria_inicial.txt", mem_bytes);
     end
 
     always @(posedge clk) begin

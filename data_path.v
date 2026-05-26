@@ -1,21 +1,18 @@
-module caminho_dados (
+module data_path (
     input wire clk,
     input wire rst
 );
 
     reg [31:0] contador_programa;
 
-    // PC e controle de fluxo
     wire [31:0] endereco_pc;
     wire [31:0] proximo_pc;
     wire [31:0] pc_mais_4;
     wire [31:0] alvo_desvio;
     wire        toma_desvio;
 
-    // Instrucao e decodificacao
     wire [31:0] instrucao;
 
-    // Sinais de controle
     wire        origem_ula;
     wire        para_reg;
     wire        habilita_escrita_reg;
@@ -26,22 +23,17 @@ module caminho_dados (
     wire [1:0]  alu_op;
     wire [1:0]  selecao_formato;
 
-    // Banco de registradores
     wire [31:0] dado_saida_a;
     wire [31:0] dado_saida_b;
 
-    // Imediato
     wire [31:0] imediato_estendido;
 
-    // ULA
     wire [3:0]  controle_ula_fio;
     wire [31:0] resultado_ula;
     wire        flag_zero;
 
-    // Memoria de dados
     wire [31:0] dado_leitura_mem;
 
-    // MUXes
     wire [31:0] operando_b_ula;
     wire [31:0] dado_retorno_escrita;
 
