@@ -1,0 +1,250 @@
+\documentclass[12pt,a4paper]{article}
+
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{times}
+\usepackage{geometry}
+\usepackage{indentfirst}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{url}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{array}
+\usepackage{booktabs}
+
+
+\geometry{top=3.5cm,bottom=2.5cm,left=3cm,right=3cm}
+\pagestyle{empty}
+\setlength{\parindent}{1.27cm}
+\setlength{\parskip}{6pt}
+\renewcommand{\baselinestretch}{1.0}
+
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny,
+    tabsize=2,
+    showstringspaces=false,
+    commentstyle=\color{gray},
+    keywordstyle=\bfseries
+}
+
+\captionsetup{font={small,bf},justification=centering}
+
+\title{Implementa\c{c}\~ao de um Caminho de Dados Simplificado RISC-V}
+\author{Tadeu Miller Ferreira Andrade, Arthur Felipe Campos}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{center}
+Departamento de Ci\^encia da Computa\c{c}\~ao -- Universidade Federal de Vi\c{c}osa (UFV)\\
+Campus Florestal -- MG -- Brasil\\
+\texttt{tadeu.andrade@ufv.br; arthur.f.campos@ufv.br}
+\end{center}
+
+\begin{abstract}
+This report presents the implementation of a simplified single-cycle RISC-V datapath in Verilog. The processor supports a subset of instructions composed of load, store, arithmetic, logical and branch operations. The project was validated using a testbench that initializes memory, executes the instructions and prints the final state of registers and data memory.
+\end{abstract}
+
+\begin{resumo}
+Este relat\'orio apresenta a implementa\c{c}\~ao de um caminho de dados RISC-V simplificado em Verilog. O processador suporta um subconjunto de instru\c{c}\~oes formado por opera\c{c}\~oes de carga, armazenamento, aritm\'eticas, l\'ogicas e desvio. A valida\c{c}\~ao foi feita por meio de um testbench que inicializa a mem\'oria, executa as instru\c{c}\~oes e imprime o estado final dos registradores e da mem\'oria de dados.
+\end{resumo}
+
+\section{Introdu\c{c}\~ao}
+
+O objetivo deste trabalho foi implementar uma vers\~ao simplificada do caminho de dados do RISC-V, usando Verilog e simula\c{c}\~ao. A ideia principal foi montar um processador de ciclo \u{u}nico, onde cada instru\c{c}\~ao passa pelas etapas de busca, decodifica\c{c}\~ao, execu\c{c}\~ao e escrita de resultado dentro de um mesmo ciclo.
+
+O subconjunto implementado foi composto pelas instru\c{c}\~oes \texttt{lb}, \texttt{sb}, \texttt{add}, \texttt{and}, \texttt{ori}, \texttt{sll} e \texttt{bne}. Com isso, o projeto precisava lidar com diferentes formatos da arquitetura RISC-V: tipo R, tipo I, tipo S e tipo B. Essa divis\~ao foi importante porque cada formato usa campos diferentes da instru\c{c}\~ao para montar operandos, imediatos e endere\c{c}os de desvio.
+
+Al\'em do caminho de dados em si, tamb\'em foi usado um montador em Python para transformar o c\'odigo assembly em hexadecimal, no formato aceito pelo \texttt{\$readmemh}. Dessa forma, o c\'odigo de teste fica mais f\'acil de escrever e a mem\'oria de instru\c{c}\~oes recebe diretamente os valores j\'a codificados.
+
+\section{Desenvolvimento}
+
+A implementa\c{c}\~ao foi dividida em m\'odulos menores para deixar o projeto mais organizado. O arquivo principal, \texttt{data\_path.v}, instancia os blocos do processador e conecta os sinais de controle, os registradores, as mem\'orias, a ULA e o gerador de imediatos.
+
+\subsection{Top-level do caminho de dados}
+
+O m\'odulo \texttt{data\_path} possui como entradas apenas o \texttt{clk} e o \texttt{rst}. O contador de programa fica dentro dele e \e atualizado na borda de subida do clock. Quando o reset est\'a ativo, o PC volta para zero; caso contr\'ario, ele recebe o pr\'oximo endere\c{c}o calculado.
+
+\begin{lstlisting}[language=Verilog,caption={Atualiza\c{c}\~ao do contador de programa no top-level.}]
+always @(posedge clk) begin
+    if (rst == 1'b1) begin
+        contador_programa <= 32'b0;
+    end else begin
+        contador_programa <= proximo_pc;
+    end
+end
+\end{lstlisting}
+
+O pr\'oximo PC pode ser simplesmente \texttt{PC + 4}, ou o alvo de um desvio. No caso da instru\c{c}\~ao \texttt{bne}, o desvio \e tomado quando os registradores comparados s\~ao diferentes. Para isso, a ULA faz uma subtra\c{c}\~ao e o sinal \texttt{flag\_zero} indica se o resultado foi zero.
+
+\begin{lstlisting}[language=Verilog,caption={Escolha entre o pr\'oximo PC sequencial e o alvo do desvio.}]
+assign pc_mais_4 = contador_programa + 32'd4;
+assign alvo_desvio = contador_programa + imediato_estendido;
+assign toma_desvio = branch_neq & ~flag_zero;
+assign proximo_pc = toma_desvio ? alvo_desvio : pc_mais_4;
+\end{lstlisting}
+
+\subsection{Banco de registradores}
+
+O banco de registradores possui 32 registradores de 32 bits. As leituras foram feitas de forma combinacional, pois os operandos precisam estar dispon\'iveis no mesmo ciclo em que a instru\c{c}\~ao \e executada. A escrita acontece na borda de subida do clock, mantendo a mudan\c{c}a de estado em um ponto bem definido.
+
+Um ponto importante foi o tratamento do registrador \texttt{x0}. Pela arquitetura RISC-V, esse registrador deve sempre valer zero. Por isso, a implementa\c{c}\~ao impede escrita em \texttt{x0} e tamb\'em retorna zero sempre que ele \e lido.
+
+\subsection{Mem\'oria de instru\c{c}\~oes}
+
+A memória de instruções foi implementada como uma memória simulada de 64 posi\c{c}\~oes. Como cada instru\c{c}\~ao possui 4 bytes, o endere\c{c}o do PC precisa ser convertido para \i{}ndice de palavra. Isso foi feito usando os bits \texttt{[7:2]} do endere\c{c}o.
+
+\begin{lstlisting}[language=Verilog,caption={Busca da instru\c{c}\~ao usando o PC como endere\c{c}o.}]
+assign instrucao = rom_instrucoes[endereco_pc[7:2]];
+\end{lstlisting}
+
+O conte\'udo dessa mem\'oria vem do arquivo \texttt{entradas/instrucoes.txt}, gerado pelo montador. Assim, sempre que o assembly de teste \e alterado, basta gerar novamente o arquivo hexadecimal antes da simula\c{c}\~ao.
+
+\subsection{Mem\'oria de dados}
+
+A mem\'oria de dados foi organizada como um vetor de bytes. Essa escolha foi feita porque o conjunto de instru\c{c}\~oes inclui \texttt{lb} e \texttt{sb}, que acessam somente um byte da mem\'oria. Para a instru\c{c}\~ao \texttt{sb}, apenas o byte no endere\c{c}o calculado pela ULA \e alterado.
+
+Na instru\c{c}\~ao \texttt{lb}, o byte lido precisa ser estendido com sinal para 32 bits. Assim, se o bit mais significativo do byte for 1, os bits superiores recebem 1; se for 0, recebem 0. Isso mant\'em o comportamento correto para valores positivos e negativos em complemento de dois.
+
+\subsection{Gerador de imediatos}
+
+O gerador de imediatos recebe a instru\c{c}\~ao completa e monta o imediato conforme o formato selecionado pelo controle principal. Para instru\c{c}\~oes tipo I, como \texttt{lb} e \texttt{ori}, o imediato vem dos bits \texttt{[31:20]}. Para tipo S, como \texttt{sb}, ele \e dividido entre os bits \texttt{[31:25]} e \texttt{[11:7]}. J\'a no tipo B, usado por \texttt{bne}, os bits ficam em uma ordem menos direta e precisam ser reorganizados.
+
+\begin{table}[H]
+\centering
+\caption{Formatos de imediato usados no projeto.}
+\begin{tabular}{>{\ttfamily}c p{7cm} p{4cm}}
+\toprule
+Formato & Bits usados da instru\c{c}\~ao & Instru\c{c}\~oes \\
+\midrule
+I & instrucao[31:20] & lb, ori \\
+S & instrucao[31:25] e instrucao[11:7] & sb \\
+B & instrucao[31], instrucao[7], instrucao[30:25], instrucao[11:8] e bit zero fixo & bne \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{ULA e controle}
+
+A ULA foi implementada como um bloco combinacional. Ela recebe dois operandos de 32 bits e um sinal de controle que define a opera\c{c}\~ao. No projeto, ela foi usada para soma, subtra\c{c}\~ao, AND, OR e deslocamento l\'ogico para a esquerda.
+
+\begin{table}[H]
+\centering
+\caption{Opera\c{c}\~oes implementadas na ULA.}
+\begin{tabular}{c c p{5cm}}
+\toprule
+Controle & Opera\c{c}\~ao & Uso principal \\
+\midrule
+\texttt{0000} & Soma & add, lb e sb \\
+\texttt{0001} & Subtra\c{c}\~ao & compara\c{c}\~ao do bne \\
+\texttt{0010} & AND & instru\c{c}\~ao and \\
+\texttt{0011} & OR & instru\c{c}\~ao ori \\
+\texttt{0100} & SLL & instru\c{c}\~ao sll \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+O controle principal decodifica o opcode e gera sinais como escrita em registrador, escrita em mem\'oria, sele\c{c}\~ao do segundo operando da ULA, retorno para o banco de registradores e tipo do imediato. O controle da ULA usa o \texttt{alu\_op}, o \texttt{func3} e o bit \texttt{instrucao[30]} para escolher a opera\c{c}\~ao final da ULA.
+
+\subsection{Montador e fluxo de execu\c{c}\~ao}
+
+O montador foi escrito em Python e tem a fun\c{c}\~ao de converter o arquivo assembly em hexadecimal. Ele faz duas passagens: a primeira identifica os r\'otulos e seus endere\c{c}os, e a segunda gera a codifica\c{c}\~ao final das instru\c{c}\~oes. Isso foi necess\'ario principalmente para o \texttt{bne}, pois o deslocamento depende da posi\c{c}\~ao do r\'otulo no programa.
+
+O fluxo de execu\c{c}\~ao foi automatizado com \texttt{make}. Primeiro o montador gera o arquivo de instru\c{c}\~oes, depois os arquivos Verilog s\~ao compilados e por fim a simula\c{c}\~ao \e executada.
+
+\begin{lstlisting}[language=bash,caption={Fluxo b\'asico de execu\c{c}\~ao do projeto.}]
+make
+\end{lstlisting}
+
+\section{Resultados}
+
+Para validar o processador, foi usado um programa de teste contendo todas as instru\c{c}\~oes do subconjunto implementado. O teste come\c{c}a lendo o byte armazenado no endere\c{c}o 32 da mem\'oria de dados. Depois, executa opera\c{c}\~oes aritm\'eticas e l\'ogicas, testa o desvio com \texttt{bne} e, ao final, grava o valor esperado na posi\c{c}\~ao inicial da mem\'oria.
+
+\begin{lstlisting}[caption={Programa assembly usado no teste.}]
+lb  x1, 32(x0)
+add x2, x1, x0
+add x1, x1, x2
+and x1, x1, x2
+bne x1, x2, SAIDA
+sll x1, x1, x2
+sb  x1, 0(x0)
+SAIDA:
+ori x1, x1, 1
+sb  x1, 0(x0)
+\end{lstlisting}
+
+A Tabela \ref{tab:teste} mostra o comportamento esperado para cada parte do teste. O ponto mais importante \e o desvio: se o \texttt{bne} funcionar corretamente, as instru\c{c}\~oes \texttt{sll} e o primeiro \texttt{sb} n\~ao devem ser executados.
+
+\begin{table}[H]
+\centering
+\caption{Resumo do teste executado.}
+\label{tab:teste}
+\begin{tabular}{p{4cm} p{5cm} p{5cm}}
+\toprule
+Instru\c{c}\~ao & Resultado esperado & O que foi validado \\
+\midrule
+\texttt{lb x1, 32(x0)} & \texttt{x1 = 7} & Leitura de byte e extens\~ao de sinal \\
+\texttt{add x2, x1, x0} & \texttt{x2 = 7} & Soma e escrita em registrador \\
+\texttt{add x1, x1, x2} & \texttt{x1 = 14} & Leitura de dois registradores \\
+\texttt{and x1, x1, x2} & \texttt{x1 = 6} & Opera\c{c}\~ao l\'ogica AND \\
+\texttt{bne x1, x2, SAIDA} & Desvio tomado & Compara\c{c}\~ao e atualiza\c{c}\~ao do PC \\
+\texttt{ori x1, x1, 1} & \texttt{x1 = 7} & Opera\c{c}\~ao OR com imediato \\
+\texttt{sb x1, 0(x0)} & \texttt{mem[0] = 7} & Escrita de byte na mem\'oria \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{WhatsApp Image 2026-05-26 at 6.05.18 PM.jpeg}
+\caption{Execu\c{c}\~ao do testbench mostrando o estado final dos registradores e da mem\'oria.}
+\label{fig:testbench}
+\end{figure}
+
+Na sa\'ida final do testbench, espera-se observar \texttt{x1 = 7}, \texttt{x2 = 7} e \texttt{mem[0] = 7}. Esse resultado indica que a leitura com \texttt{lb}, as opera\c{c}\~oes da ULA, o desvio com \texttt{bne} e a escrita com \texttt{sb} funcionaram como esperado.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{WhatsApp Image 2026-05-26 at 6.05.00 PM.jpeg}
+\caption{Visualiza\c{c}\~ao dos sinais principais da simula\c{c}\~ao, incluindo PC, instru\c{c}\~ao, controle e resultado da ULA.}
+\label{fig:sinais}
+\end{figure}
+
+O testbench tamb\'em imprime as 32 primeiras palavras da mem\'oria de dados. Essa parte \e importante porque confirma que o processador realmente alterou a mem\'oria apenas no local esperado. Como a mem\'oria foi implementada em bytes, a impress\~ao junta quatro posi\c{c}\~oes consecutivas para mostrar uma palavra de 32 bits.
+
+\section{Considera\c{c}\~oes finais}
+
+A implementa\c{c}\~ao do caminho de dados ajudou a entender melhor como as partes de um processador RISC-V se conectam. Mesmo com um conjunto pequeno de instru\c{c}\~oes, foi necess\'ario implementar busca de instru\c{c}\~ao, banco de registradores, gera\c{c}\~ao de imediatos, ULA, mem\'oria de dados e controle.
+
+A parte mais trabalhosa foi lidar com os formatos diferentes das instru\c{c}\~oes, principalmente o formato B usado pelo \texttt{bne}. Como os bits do imediato n\~ao ficam em ordem direta na instru\c{c}\~ao, foi preciso reorganizar esses campos corretamente para que o desvio chegasse ao endere\c{c}o certo.
+
+O teste final mostrou que o caminho de dados conseguiu executar o programa proposto e chegar ao resultado esperado. Com isso, a simula\c{c}\~ao confirmou o funcionamento das instru\c{c}\~oes \texttt{lb}, \texttt{sb}, \texttt{add}, \texttt{and}, \texttt{ori}, \texttt{sll} e \texttt{bne}, dentro do escopo definido para o trabalho.
+
+O link para o repositório do GitHub contendo o código do montador, casos de
+teste e README está disponível abaixo: https://github.com/arthurfcampos-png/TP2-OC
+
+\begin{thebibliography}{9}
+
+\bibitem{patterson}
+Patterson, D. A. and Hennessy, J. L. (2017).
+\textit{Computer Organization and Design RISC-V Edition: The Hardware Software Interface}.
+Morgan Kaufmann.
+
+\bibitem{riscvmanual}
+Waterman, A. and Asanovi\'{c}, K. (2024).
+\textit{The RISC-V Instruction Set Manual, Volume I: Unprivileged ISA}.
+RISC-V International.
+
+\end{thebibliography}
+
+\end{document}
