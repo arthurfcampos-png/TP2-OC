@@ -20,7 +20,7 @@ VERILOGS = \
 .PHONY: all clean
 
 all:
-	$(PYTHON) montador.py $(ASM) --hex --pad 64 -o $(INSTRUCOES)
+	$(PYTHON) montador.py $(ASM) -o $(INSTRUCOES)
 	$(IVERILOG) -g2005 -o $(SAIDA) $(VERILOGS)
 	$(VVP) $(SAIDA)
 
