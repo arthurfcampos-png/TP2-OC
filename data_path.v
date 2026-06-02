@@ -1,9 +1,12 @@
 module data_path (
     input wire clk,
-    input wire rst
+    input wire rst,
+    output wire [31:0] pc_out,
+    output wire [31:0] debug_reg_out
 );
 
     reg [31:0] contador_programa;
+    assign pc_out = contador_programa;
 
     wire [31:0] endereco_pc;
     wire [31:0] proximo_pc;
@@ -88,7 +91,8 @@ module data_path (
         .dado_escrita(dado_retorno_escrita),
         .habilita_escrita(habilita_escrita_reg),
         .dado_saida_a(dado_saida_a),
-        .dado_saida_b(dado_saida_b)
+        .dado_saida_b(dado_saida_b),
+        .debug_reg_out(debug_reg_out)
     );
 
     gerador_imediatos gen_imediatos (
